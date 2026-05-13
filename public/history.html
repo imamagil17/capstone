@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riwayat Data - Flood Monitoring</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Gaya tambahan untuk scrollbar agar tetap gelap */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+    </style>
+</head>
+<body class="bg-[#121212] text-white min-h-screen font-sans flex">
+
+    <aside class="w-64 bg-[#1a1a1a] border-r border-gray-800 hidden md:block flex-shrink-0">
+        <div class="p-6">
+            <h2 class="text-xl font-bold text-blue-500 tracking-wider">FLOOD-VISION</h2>
+            <p class="text-xs text-gray-500 mt-1">Sistem Mitigasi Bencana</p>
+        </div>
+        <nav class="mt-6">
+            <a href="index.html" class="flex items-center gap-3 px-6 py-3 text-gray-400 hover:text-white hover:bg-gray-800 transition-colors">
+                Dashboard
+            </a>
+            <a href="history.html" class="flex items-center gap-3 px-6 py-3 text-white bg-blue-600/10 border-r-2 border-blue-500">
+                Riwayat Data
+            </a>
+            <a href="guide.html" class="flex items-center gap-3 px-6 py-3 text-gray-400 hover:text-white hover:bg-gray-800 transition-colors">
+                Panduan Sistem
+            </a>
+        </nav>
+    </aside>
+
+    <main class="flex-1 p-6 md:p-10 overflow-y-auto">
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 border-b border-gray-800 pb-4 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold uppercase tracking-tight">Arsip Data Monitoring</h1>
+                <p class="text-gray-400 mt-2 text-sm">Menampilkan rekaman histori status deteksi dari database MySQL.</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="fetchHistoryLogs()" class="bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded-lg font-semibold text-sm transition-all flex items-center gap-2">
+                    🔄 Segarkan Data
+                </button>
+            </div>
+        </header>
+
+        <div class="bg-[#1a1a1a] rounded-2xl border border-gray-800 overflow-hidden shadow-2xl">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="text-xs text-gray-500 uppercase bg-[#222] border-b border-gray-800">
+                        <tr>
+                            <th class="px-6 py-4 font-bold">ID</th>
+                            <th class="px-6 py-4 font-bold">Waktu Deteksi</th>
+                            <th class="px-6 py-4 font-bold">Status Kondisi</th>
+                            <th class="px-6 py-4 font-bold text-center">Persentase</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-gray-800">
+                        <tr>
+                            <td colspan="4" class="px-6 py-12 text-center text-gray-500 animate-pulse">
+                                Mengambil data dari server backend...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer class="mt-10 text-gray-600 text-xs text-center border-t border-gray-900 pt-6">
+            <p>Data ini diambil secara real-time dari API Node.js dan Database MySQL.</p>
+        </footer>
+    </main>
+
+    <script>
+        async function fetchHistoryLogs() {
+            const tableBody = document.getElementById('history-table-body');
+            
+            try {
+                // Mengambil data dari endpoint backend
+                const response = await fetch('http://localhost:3000/api/logs');
+                
+                if (!response.ok) throw new Error('Gagal terhubung ke API');
+                
+                const logs = await response.json();
+                tableBody.innerHTML = ''; // Reset loading state
+
+                if (logs.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-gray-500 italic">Belum ada data terekam di database.</td></tr>';
+                    return;
+                }
+
+                logs.forEach(log => {
+                    // Penyesuaian warna badge berdasarkan status
+                    let colorClass = "";
+                    let bgClass = "";
+                    
+                    const statusLower = log.status.toLowerCase();
+                    if (statusLower === 'waspada') {
+                        colorClass = "text-yellow-400";
+                        bgClass = "bg-yellow-400/10 border-yellow-400/20";
+                    } else if (statusLower === 'siaga') {
+                        colorClass = "text-orange-500";
+                        bgClass = "bg-orange-500/10 border-orange-500/20";
+                    } else if (statusLower === 'awas') {
+                        colorClass = "text-red-500";
+                        bgClass = "bg-red-500/10 border-red-500/20";
+                    }
+
+                    // Format tanggal lokal Indonesia
+                    const waktu = new Date(log.waktu_deteksi).toLocaleString('id-ID', {
+                        day: '2-digit',
+                        month: 'long',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+
+                    const row = `
+                        <tr class="hover:bg-white/5 transition-colors group">
+                            <td class="px-6 py-4 text-sm text-gray-500 font-mono">#${log.id}</td>
+                            <td class="px-6 py-4 text-sm text-gray-300">${waktu}</td>
+                            <td class="px-6 py-4">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold border ${bgClass} ${colorClass} tracking-wide">
+                                    ${log.status.toUpperCase()}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center justify-center gap-3">
+                                    <div class="w-24 bg-gray-800 rounded-full h-1.5 hidden sm:block">
+                                        <div class="bg-blue-500 h-1.5 rounded-full" style="width: ${log.nilai_level}%"></div>
+                                    </div>
+                                    <span class="text-sm font-semibold text-gray-300 w-8 text-right">${log.nilai_level}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    tableBody.insertAdjacentHTML('beforeend', row);
+                });
+
+            } catch (error) {
+                console.error('Fetch error:', error);
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="px-6 py-12 text-center text-red-400">
+                            <p class="font-bold">❌ Gagal Terhubung ke Backend</p>
+                            <p class="text-xs text-gray-500 mt-1 uppercase">Pastikan perintah 'node server.js' sudah berjalan di terminal.</p>
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Panggil fungsi secara otomatis saat halaman dibuka
+        window.onload = fetchHistoryLogs;
+    </script>
+</body>
+</html>
